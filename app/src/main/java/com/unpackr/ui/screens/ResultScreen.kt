@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -162,6 +163,30 @@ fun ResultScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                         )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        val summaryFolder = successful.firstOrNull()
+                            ?.displayPath
+                            ?.substringBeforeLast('/')
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "/sdcard/Download/Unpackr"
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.FolderOpen,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Saved to $summaryFolder",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
+                            )
+                        }
                     }
                 }
             }
@@ -223,14 +248,18 @@ fun ResultScreen(
                     },
                     onShare = {
                         try {
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "application/octet-stream"
-                                val uri = androidx.core.content.FileProvider.getUriForFile(
+                            val shareUri = if (!file.contentUri.isNullOrBlank()) {
+                                Uri.parse(file.contentUri)
+                            } else {
+                                FileProvider.getUriForFile(
                                     context,
                                     "${context.packageName}.provider",
                                     file.file
                                 )
-                                putExtra(Intent.EXTRA_STREAM, uri)
+                            }
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/octet-stream"
+                                putExtra(Intent.EXTRA_STREAM, shareUri)
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                             context.startActivity(Intent.createChooser(shareIntent, "Share Partition Image"))
@@ -276,14 +305,14 @@ fun ExtractedItemCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = formatBytes(file.sizeBytes),
+                        text = "${formatBytes(file.sizeBytes)} • ${file.displayPath}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 IconButton(onClick = onShare) {
-                    Icon(imageVector = Icons.Default.Share, contentDescription = "Bagikan")
+                    Icon(imageVector = Icons.Default.Share, contentDescription = stringResource(R.string.result_share))
                 }
             }
 

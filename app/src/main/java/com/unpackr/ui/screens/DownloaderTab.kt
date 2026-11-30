@@ -1,20 +1,19 @@
 package com.unpackr.ui.screens
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
@@ -26,19 +25,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.unpackr.R
 import com.unpackr.ui.viewmodel.DownloadedFileItem
-import java.io.File
+import com.unpackr.util.ActiveDownloadTask
+import com.unpackr.util.DownloadStatus
 
 @Composable
 fun DownloaderTab(
     downloadedFiles: List<DownloadedFileItem>,
+    activeDownloads: List<ActiveDownloadTask>,
     onRefresh: () -> Unit,
     onDeleteFile: (DownloadedFileItem, (Boolean) -> Unit) -> Unit,
-    onOpenFile: (File) -> Unit,
-    onDownloadUrl: (String, Context) -> Unit
+    onOpenFile: (DownloadedFileItem) -> Unit,
+    onDownloadUrl: (String, Context) -> Unit,
+    onPauseDownload: (String) -> Unit,
+    onResumeDownload: (String) -> Unit,
+    onCancelDownload: (String) -> Unit,
+    onDismissDownload: (String) -> Unit
 ) {
     val context = LocalContext.current
     var inputUrl by remember { mutableStateOf("") }
@@ -82,7 +88,7 @@ fun DownloaderTab(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 40.dp)
     ) {
-        // Header / Info Card
+        // Header / URL Download Input Card
         item {
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -162,6 +168,27 @@ fun DownloaderTab(
             }
         }
 
+        // Active Downloads with Live Progress, Pause, Resume, Cancel
+        if (activeDownloads.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Active Downloads (${activeDownloads.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            items(activeDownloads, key = { it.id }) { task ->
+                ActiveDownloadCard(
+                    task = task,
+                    onPause = { onPauseDownload(task.id) },
+                    onResume = { onResumeDownload(task.id) },
+                    onCancel = { onCancelDownload(task.id) },
+                    onDismiss = { onDismissDownload(task.id) }
+                )
+            }
+        }
+
         if (deleteSuccessMessage != null) {
             item {
                 Surface(
@@ -188,7 +215,7 @@ fun DownloaderTab(
             }
         }
 
-        // Section Title: Downloaded Files List
+        // Saved Files Section
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -241,13 +268,149 @@ fun DownloaderTab(
                 }
             }
         } else {
-            items(downloadedFiles, key = { it.file.absolutePath }) { item ->
+            items(downloadedFiles, key = { it.contentUri?.toString() ?: it.file.absolutePath }) { item ->
                 DownloadedFileCard(
                     item = item,
-                    onOpen = { onOpenFile(item.file) },
+                    onOpen = { onOpenFile(item) },
                     onDelete = { fileToDelete = item }
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun ActiveDownloadCard(
+    task: ActiveDownloadTask,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val percent = (task.progressFraction * 100f).toInt()
+    val statusText = when (task.status) {
+        DownloadStatus.PREPARING -> "Connecting to fastest server…"
+        DownloadStatus.DOWNLOADING -> {
+            val speedStr = "${"%.1f".format(task.speedBytesPerSec / (1024.0 * 1024.0))} MB/s"
+            val etaStr = if (task.etaSeconds > 0) {
+                val min = task.etaSeconds / 60
+                val sec = task.etaSeconds % 60
+                if (min > 0) "${min}m ${sec}s left" else "${sec}s left"
+            } else "Calculating ETA…"
+            "$percent% • $speedStr • $etaStr"
+        }
+        DownloadStatus.PAUSED -> "Paused ($percent%)"
+        DownloadStatus.SAVING -> "Saving to /sdcard/Download/Unpackr…"
+        DownloadStatus.COMPLETED -> "Completed • Saved to /sdcard/Download/Unpackr"
+        DownloadStatus.FAILED -> "Failed: ${task.errorMessage ?: "Network error"}"
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (task.status == DownloadStatus.FAILED) {
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+            } else {
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+            }
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = task.fileName,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "${formatBytes(task.downloadedBytes)} / ${formatBytes(task.totalBytes)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                when (task.status) {
+                    DownloadStatus.DOWNLOADING -> {
+                        IconButton(onClick = onPause) {
+                            Icon(Icons.Default.Pause, contentDescription = "Pause Download")
+                        }
+                        IconButton(onClick = onCancel) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Cancel Download",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    DownloadStatus.PAUSED, DownloadStatus.FAILED -> {
+                        IconButton(onClick = onResume) {
+                            Icon(
+                                Icons.Default.PlayArrow,
+                                contentDescription = "Resume Download",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        IconButton(onClick = onCancel) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Cancel Download",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    DownloadStatus.PREPARING, DownloadStatus.SAVING -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    }
+                    DownloadStatus.COMPLETED -> {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = "Dismiss")
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            if (task.status == DownloadStatus.PREPARING || task.status == DownloadStatus.SAVING) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                )
+            } else {
+                LinearProgressIndicator(
+                    progress = { task.progressFraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (task.status == DownloadStatus.FAILED) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }
@@ -279,7 +442,7 @@ fun DownloadedFileCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.InsertDriveFile,
+                    imageVector = Icons.AutoMirrored.Filled.InsertDriveFile,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(22.dp)
@@ -296,7 +459,7 @@ fun DownloadedFileCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${formatBytes(item.sizeBytes)} • /sdcard/Download/Unpackr",
+                    text = "${formatBytes(item.sizeBytes)} • ${item.displayLocation}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

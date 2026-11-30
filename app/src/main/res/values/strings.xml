@@ -1,13 +1,13 @@
 <resources>
     <string name="app_name">Unpackr</string>
-    <string name="app_tagline">Universal Firmware &amp; Partition Image Unpacker</string>
-    <string name="app_description">Universal Android firmware unpacker and partition image extractor</string>
+    <string name="app_tagline">Android Firmware &amp; Image Unpacker</string>
+    <string name="app_description">Android firmware unpacker and partition image extractor</string>
 
     <!-- Navigation & Titles -->
     <string name="nav_home">Home</string>
     <string name="nav_tab_home">Home</string>
-    <string name="nav_tab_downloader">Downloader</string>
-    <string name="nav_tab_recents">Recents</string>
+    <string name="nav_tab_downloader">Downloads</string>
+    <string name="nav_tab_recents">History</string>
     <string name="nav_detected">Firmware Inspector</string>
     <string name="nav_extracting">Extracting Partitions</string>
     <string name="nav_result">Extraction Summary</string>
@@ -22,7 +22,7 @@
     <string name="downloader_start_button">Download to Folder</string>
     <string name="downloader_list_title">Downloaded Files (%1$d)</string>
     <string name="downloader_empty_title">No files in Unpackr folder</string>
-    <string name="downloader_empty_desc">Download Full ROMs from direct links or from the inspector screen. Files will be automatically saved in /sdcard/Download/Unpackr.</string>
+    <string name="downloader_empty_desc">Downloaded ROM archives and extracted partition images are automatically saved in /sdcard/Download/Unpackr.</string>
     <string name="downloader_action_open">Open in Unpackr</string>
     <string name="downloader_action_delete">Delete</string>
     <string name="downloader_delete_confirm_title">Delete File?</string>
@@ -30,34 +30,48 @@
     <string name="downloader_file_deleted">File successfully deleted.</string>
     <string name="downloader_refresh">Refresh</string>
 
-    <!-- Recents Tab -->
-    <string name="recents_tab_title">Recent Firmware Archives</string>
-    <string name="recents_tab_desc">List of local and remote ROM archives you have previously inspected or extracted.</string>
-    <string name="recents_clear_button">Clear Recents</string>
+    <!-- Recents / History Tab -->
+    <string name="recents_tab_title">History</string>
+    <string name="recents_tab_desc">Previously opened files and links. Long-press an item to select and delete entries.</string>
+    <string name="recents_clear_button">Clear All</string>
     <string name="recents_clear_confirm_title">Clear All History?</string>
-    <string name="recents_clear_confirm_desc">All saved recent archive entries will be cleared from the app.</string>
-    <string name="recents_cleared_toast">Recent archives successfully cleared.</string>
+    <string name="recents_clear_confirm_desc">All saved history entries will be removed from the app.</string>
+    <string name="recents_delete_selected_title">Delete Selected History?</string>
+    <string name="recents_delete_selected_desc">Remove %1$d selected item(s) from history?</string>
+    <string name="recents_cleared_toast">History cleared.</string>
 
     <!-- Home Screen -->
-    <string name="home_hero_title">Universal Android Firmware Unpacker</string>
-    <string name="home_hero_subtitle">Extract flashable partition images directly on your device with high performance and reliability.</string>
-    <string name="home_pick_local_button">Open Local Archive</string>
-    <string name="home_pick_local_caption">Supports OTA ZIP, payload.bin, fastboot ROM, .tar.md5, sparse .img</string>
-    <string name="home_url_button">Inspect Remote OTA URL</string>
-    <string name="home_url_dialog_title">Inspect Direct OTA Package URL</string>
-    <string name="home_url_dialog_desc">Enter a direct download link to an OTA / Recovery .zip archive. Unpackr inspects partitions remotely via HTTP Range requests without downloading the multi-gigabyte archive. For Fastboot .tgz archives, please use the Downloader tab.</string>
+    <string name="home_hero_title">Firmware Unpacker</string>
+    <string name="home_hero_subtitle">Extract partition images like boot, recovery, and system directly on your device.</string>
+    <string name="home_pick_local_button">Open Local File</string>
+    <string name="home_pick_local_caption">Supports OTA ZIP, Fastboot ROM, payload.bin, super.img, and .tar.md5</string>
+    <string name="home_url_button">Open from Link (URL)</string>
+    <string name="home_url_dialog_title">Inspect OTA Link (URL)</string>
+    <string name="home_url_dialog_desc">Enter a direct download link to an OTA .zip package. Unpackr inspects partitions remotely using the fastest server without downloading the full file first. For Fastboot .tgz ROMs, use the Downloads tab.</string>
     <string name="home_url_placeholder">https://example.com/ota_update.zip</string>
-    <string name="home_url_submit">Inspect URL</string>
+    <string name="home_url_submit">Inspect</string>
     <string name="home_url_cancel">Cancel</string>
-    <string name="home_recent_files">Recent Archives</string>
-    <string name="home_no_recent">No archives opened yet</string>
-    <string name="home_supported_formats">Supported Standards &amp; Containers</string>
-    <string name="home_format_payload">Android A/B Payload (CrAU v2)</string>
-    <string name="home_format_sparse">Android Sparse Format (libsparse)</string>
-    <string name="home_format_super">Dynamic Partitions (liblp super.img)</string>
-    <string name="home_format_fastboot">Fastboot Factory Archives (ZIP / TAR)</string>
-    <string name="home_format_newdat">Block Image Transfer (system.new.dat.br)</string>
-    <string name="home_format_samsung">Samsung Binary Archive (AP/BL TAR.MD5)</string>
+    <string name="home_recent_files">History</string>
+    <string name="home_no_recent">No history yet</string>
+    <string name="home_supported_formats">Supported Formats</string>
+    <string name="home_format_payload">OTA Update ZIP (payload.bin)</string>
+    <string name="home_format_sparse">Sparse Image (.img)</string>
+    <string name="home_format_super">Super Partition (super.img)</string>
+    <string name="home_format_fastboot">Fastboot ROM (.zip / .tgz)</string>
+    <string name="home_format_newdat">Recovery ROM (.new.dat.br)</string>
+    <string name="home_format_samsung">Samsung Odin (.tar / .tar.md5)</string>
+
+    <!-- Confirmations & Warnings -->
+    <string name="exit_confirm_title">Exit Unpackr?</string>
+    <string name="exit_confirm_msg">Are you sure you want to close the app?</string>
+    <string name="exit_confirm_stay">Stay</string>
+    <string name="exit_confirm_exit">Exit</string>
+    <string name="inspect_cancel_title">Cancel Inspection?</string>
+    <string name="inspect_cancel_msg">Archive inspection is still running. Stop inspecting and go back?</string>
+    <string name="inspect_cancel_continue">Continue</string>
+    <string name="inspect_cancel_stop">Stop</string>
+    <string name="storage_warning_title">Low Storage Space</string>
+    <string name="storage_warning_proceed">Proceed Anyway</string>
 
     <!-- Detected Screen -->
     <string name="detected_title">Archive Inspector</string>

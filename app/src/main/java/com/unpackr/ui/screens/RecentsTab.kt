@@ -1,21 +1,22 @@
 package com.unpackr.ui.screens
 
-import android.net.Uri
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ClearAll
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -27,9 +28,26 @@ import com.unpackr.ui.viewmodel.RecentFirmwareItem
 fun RecentsTab(
     recentFiles: List<RecentFirmwareItem>,
     onClearRecents: () -> Unit,
+    onDeleteSelected: (Set<String>) -> Unit,
     onItemSelected: (RecentFirmwareItem) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     var showClearDialog by remember { mutableStateOf(false) }
+    var showDeleteSelectedDialog by remember { mutableStateOf(false) }
+    var selectedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    val isSelectionMode = selectedKeys.isNotEmpty()
+    val allSelected = recentFiles.isNotEmpty() && selectedKeys.size == recentFiles.size
+
+    // Clear stale keys if list changes
+    LaunchedEffect(recentFiles) {
+        val validKeys = recentFiles.map { it.uriString }.toSet()
+        selectedKeys = selectedKeys.intersect(validKeys)
+    }
+
+    BackHandler(enabled = isSelectionMode) {
+        selectedKeys = emptySet()
+    }
 
     if (showClearDialog) {
         AlertDialog(
@@ -41,6 +59,7 @@ fun RecentsTab(
                 Button(
                     onClick = {
                         onClearRecents()
+                        selectedKeys = emptySet()
                         showClearDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -56,6 +75,32 @@ fun RecentsTab(
         )
     }
 
+    if (showDeleteSelectedDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteSelectedDialog = false },
+            icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text(stringResource(R.string.recents_delete_selected_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.recents_delete_selected_desc, selectedKeys.size)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteSelected(selectedKeys)
+                        selectedKeys = emptySet()
+                        showDeleteSelectedDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.downloader_action_delete), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteSelectedDialog = false }) {
+                    Text(stringResource(R.string.home_url_cancel))
+                }
+            }
+        )
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -63,52 +108,138 @@ fun RecentsTab(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 40.dp)
     ) {
-        // Header card
+        // Header card (switches seamlessly to selection toolbar when holding an item)
         item {
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor = if (isSelectionMode) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    }
                 )
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(R.string.recents_tab_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (recentFiles.isNotEmpty()) {
-                            IconButton(onClick = { showClearDialog = true }) {
+                if (isSelectionMode) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            IconButton(onClick = { selectedKeys = emptySet() }) {
                                 Icon(
-                                    imageVector = Icons.Default.ClearAll,
-                                    contentDescription = stringResource(R.string.recents_clear_button),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Cancel selection",
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                            Text(
+                                text = "${selectedKeys.size} selected",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = {
+                                    selectedKeys = if (allSelected) {
+                                        emptySet()
+                                    } else {
+                                        recentFiles.map { it.uriString }.toSet()
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SelectAll,
+                                    contentDescription = if (allSelected) "Deselect All" else "Select All",
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                            IconButton(onClick = { showDeleteSelectedDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.downloader_action_delete),
+                                    tint = MaterialTheme.colorScheme.error
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FilterChip(
+                                selected = allSelected,
+                                onClick = {
+                                    selectedKeys = if (allSelected) {
+                                        emptySet()
+                                    } else {
+                                        recentFiles.map { it.uriString }.toSet()
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        if (allSelected) stringResource(R.string.detected_deselect_all)
+                                        else stringResource(R.string.detected_select_all)
+                                    )
+                                }
+                            )
+                            FilledTonalButton(
+                                onClick = { showDeleteSelectedDialog = true },
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Delete (${selectedKeys.size})", fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
+                } else {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.History,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(R.string.recents_tab_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (recentFiles.isNotEmpty()) {
+                                IconButton(onClick = { showClearDialog = true }) {
+                                    Icon(
+                                        imageVector = Icons.Default.ClearAll,
+                                        contentDescription = stringResource(R.string.recents_clear_button),
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                        }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                    Text(
-                        text = stringResource(R.string.recents_tab_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    )
+                        Text(
+                            text = stringResource(R.string.recents_tab_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        )
+                    }
                 }
             }
         }
@@ -145,10 +276,24 @@ fun RecentsTab(
                 }
             }
         } else {
-            items(recentFiles, key = { it.uriString }) { item ->
+            items(recentFiles, key = { "${it.uriString}_${it.name}" }) { item ->
+                val key = item.uriString
+                val isSelected = key in selectedKeys
                 RecentFileCard(
                     item = item,
-                    onClick = { onItemSelected(item) }
+                    isSelectionMode = isSelectionMode,
+                    isSelected = isSelected,
+                    onClick = {
+                        if (isSelectionMode) {
+                            selectedKeys = if (isSelected) selectedKeys - key else selectedKeys + key
+                        } else {
+                            onItemSelected(item)
+                        }
+                    },
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        selectedKeys = selectedKeys + key
+                    }
                 )
             }
         }

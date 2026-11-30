@@ -1,6 +1,7 @@
 package com.unpackr
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -11,10 +12,26 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,7 +39,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.unpackr.ui.screens.DetectedScreen
 import com.unpackr.ui.screens.ExtractingScreen
@@ -35,11 +57,6 @@ import com.unpackr.ui.theme.UnpackrTheme
 import com.unpackr.ui.viewmodel.ScreenState
 import com.unpackr.ui.viewmodel.UnpackrViewModel
 
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.ui.unit.IntOffset
-
 class MainActivity : ComponentActivity() {
 
     private val viewModel: UnpackrViewModel by viewModels()
@@ -47,21 +64,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-        
-        // Custom exit animation for the splash screen
+
         splashScreen.setOnExitAnimationListener { splashScreenView ->
-            val fadeOut = android.view.animation.AlphaAnimation(1f, 0f).apply {
-                duration = 500L
-            }
-            splashScreenView.view.startAnimation(fadeOut)
-            splashScreenView.remove()
+            splashScreenView.view.animate()
+                .alpha(0f)
+                .setDuration(250L)
+                .withEndAction { splashScreenView.remove() }
+                .start()
         }
 
         enableEdgeToEdge()
 
         setContent {
             UnpackrTheme {
-                // Request POST_NOTIFICATIONS permission on Android 13+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     val notifPermissionLauncher = rememberLauncherForActivityResult(
                         contract = ActivityResultContracts.RequestPermission(),
@@ -84,9 +99,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-
 @Composable
 fun UnpackrApp(viewModel: UnpackrViewModel) {
+    val context = LocalContext.current
     val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val selectedPartitions by viewModel.selectedPartitions.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -94,11 +109,99 @@ fun UnpackrApp(viewModel: UnpackrViewModel) {
     val recentFiles by viewModel.recentItems.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val storageWarning by viewModel.storageWarning.collectAsStateWithLifecycle()
 
     val mainTab by viewModel.mainTab.collectAsStateWithLifecycle()
     val downloadedFiles by viewModel.downloadedFiles.collectAsStateWithLifecycle()
+    val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
 
     var showOptionsSheet by remember { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
+    var showCancelInspectDialog by remember { mutableStateOf(false) }
+
+    // Confirmation dialog when pressing Back while inspecting an archive/URL
+    BackHandler(enabled = isLoading) {
+        showCancelInspectDialog = true
+    }
+
+    if (showCancelInspectDialog) {
+        AlertDialog(
+            onDismissRequest = { showCancelInspectDialog = false },
+            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text(stringResource(R.string.inspect_cancel_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.inspect_cancel_msg)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showCancelInspectDialog = false
+                        viewModel.cancelInspection()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.inspect_cancel_stop), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCancelInspectDialog = false }) {
+                    Text(stringResource(R.string.inspect_cancel_continue))
+                }
+            }
+        )
+    }
+
+    if (showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            title = { Text(stringResource(R.string.exit_confirm_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.exit_confirm_msg)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showExitDialog = false
+                        (context as? Activity)?.finish()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.exit_confirm_exit), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitDialog = false }) {
+                    Text(stringResource(R.string.exit_confirm_stay))
+                }
+            }
+        )
+    }
+
+    storageWarning?.let { warning ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissStorageWarning() },
+            icon = { Icon(Icons.Default.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text(warning.title, fontWeight = FontWeight.Bold) },
+            text = { Text(warning.message) },
+            confirmButton = {
+                if (warning.canProceedAnyway && warning.onProceed != null) {
+                    Button(
+                        onClick = { warning.onProceed.invoke() },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                    ) {
+                        Text(stringResource(R.string.storage_warning_proceed), fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Button(onClick = { viewModel.dismissStorageWarning() }) {
+                        Text("OK", fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                if (warning.canProceedAnyway && warning.onProceed != null) {
+                    TextButton(onClick = { viewModel.dismissStorageWarning() }) {
+                        Text(stringResource(R.string.home_url_cancel))
+                    }
+                }
+            }
+        )
+    }
 
     Surface(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
@@ -108,7 +211,7 @@ fun UnpackrApp(viewModel: UnpackrViewModel) {
                     durationMillis = 220,
                     easing = FastOutSlowInEasing
                 )
-                
+
                 if (targetState is ScreenState.Home) {
                     (slideInHorizontally(animationSpec = tweenSpec) { -it / 3 } + fadeIn(animationSpec = tween(150)))
                         .togetherWith(slideOutHorizontally(animationSpec = tweenSpec) { it / 3 } + fadeOut(animationSpec = tween(150)))
@@ -121,30 +224,43 @@ fun UnpackrApp(viewModel: UnpackrViewModel) {
         ) { state ->
             when (state) {
                 is ScreenState.Home -> {
+                    BackHandler(enabled = !isLoading) {
+                        if (mainTab != 0) {
+                            viewModel.setMainTab(0)
+                        } else {
+                            showExitDialog = true
+                        }
+                    }
+
                     HomeScreen(
                         isLoading = isLoading,
                         errorMessage = errorMessage,
                         recentFiles = recentFiles,
                         downloadedFiles = downloadedFiles,
+                        activeDownloads = activeDownloads,
                         selectedTab = mainTab,
                         onTabSelected = { viewModel.setMainTab(it) },
                         onFileSelected = { uri -> viewModel.loadFirmwareUri(uri) },
                         onUrlSubmitted = { url -> viewModel.loadFirmwareUrl(url) },
+                        onRecentItemSelected = { item -> viewModel.loadRecentItem(item) },
                         onNavigateSettings = { viewModel.navigateTo(ScreenState.Settings) },
                         onRefreshDownloads = { viewModel.refreshDownloadedFiles() },
                         onDeleteDownloadedFile = { item, callback -> viewModel.deleteDownloadedFile(item, callback) },
-                        onOpenLocalFile = { file -> viewModel.loadLocalFileDirect(file) },
-                        onStartDownloadUrl = { url, context -> viewModel.startDownloadToUnpackr(url, context) },
-                        onClearRecents = { viewModel.clearRecentItems() }
+                        onOpenDownloadedFile = { item -> viewModel.openDownloadedFile(item) },
+                        onStartDownloadUrl = { url, ctx -> viewModel.startDownloadToUnpackr(url, ctx) },
+                        onPauseDownload = { id -> viewModel.pauseDownload(id) },
+                        onResumeDownload = { id -> viewModel.resumeDownload(id) },
+                        onCancelDownload = { id -> viewModel.cancelDownload(id) },
+                        onDismissDownload = { id -> viewModel.dismissDownload(id) },
+                        onClearRecents = { viewModel.clearRecentItems() },
+                        onDeleteSelectedRecents = { keys -> viewModel.deleteRecentItems(keys) }
                     )
                 }
 
                 is ScreenState.Detected -> {
-                    BackHandler {
+                    BackHandler(enabled = !isLoading) {
                         viewModel.navigateTo(ScreenState.Home)
                     }
-
-                    val context = androidx.compose.ui.platform.LocalContext.current
 
                     DetectedScreen(
                         info = state.info,
@@ -176,10 +292,6 @@ fun UnpackrApp(viewModel: UnpackrViewModel) {
                 }
 
                 is ScreenState.Extracting -> {
-                    BackHandler {
-                        // Handled inside ExtractingScreen via cancel confirmation
-                    }
-
                     ExtractingScreen(
                         currentPartition = state.currentPartition,
                         progress = state.progress,

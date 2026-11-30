@@ -4,11 +4,11 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.unpackr.R
 import com.unpackr.ui.viewmodel.DownloadedFileItem
 import com.unpackr.ui.viewmodel.RecentFirmwareItem
-import java.io.File
+import com.unpackr.util.ActiveDownloadTask
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -37,16 +37,23 @@ fun HomeScreen(
     errorMessage: String?,
     recentFiles: List<RecentFirmwareItem>,
     downloadedFiles: List<DownloadedFileItem>,
+    activeDownloads: List<ActiveDownloadTask>,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     onFileSelected: (Uri) -> Unit,
     onUrlSubmitted: (String) -> Unit,
+    onRecentItemSelected: (RecentFirmwareItem) -> Unit,
     onNavigateSettings: () -> Unit,
     onRefreshDownloads: () -> Unit,
     onDeleteDownloadedFile: (DownloadedFileItem, (Boolean) -> Unit) -> Unit,
-    onOpenLocalFile: (File) -> Unit,
+    onOpenDownloadedFile: (DownloadedFileItem) -> Unit,
     onStartDownloadUrl: (String, Context) -> Unit,
-    onClearRecents: () -> Unit
+    onPauseDownload: (String) -> Unit,
+    onResumeDownload: (String) -> Unit,
+    onCancelDownload: (String) -> Unit,
+    onDismissDownload: (String) -> Unit,
+    onClearRecents: () -> Unit,
+    onDeleteSelectedRecents: (Set<String>) -> Unit
 ) {
     var showUrlDialog by remember { mutableStateOf(false) }
     var inputUrl by remember { mutableStateOf("") }
@@ -130,7 +137,7 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Archive,
+                                imageVector = Icons.Default.Unarchive,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(22.dp)
@@ -393,27 +400,27 @@ fun HomeScreen(
                     }
                 }
                 1 -> {
-                    // Recents Tab
+                    // History Tab
                     RecentsTab(
                         recentFiles = recentFiles,
                         onClearRecents = onClearRecents,
-                        onItemSelected = { item ->
-                            if (item.uriString.startsWith("http://", ignoreCase = true) || item.uriString.startsWith("https://", ignoreCase = true)) {
-                                onUrlSubmitted(item.uriString)
-                            } else {
-                                onFileSelected(Uri.parse(item.uriString))
-                            }
-                        }
+                        onDeleteSelected = onDeleteSelectedRecents,
+                        onItemSelected = onRecentItemSelected
                     )
                 }
                 2 -> {
-                    // Downloader Tab
+                    // Downloads Tab
                     DownloaderTab(
                         downloadedFiles = downloadedFiles,
+                        activeDownloads = activeDownloads,
                         onRefresh = onRefreshDownloads,
                         onDeleteFile = onDeleteDownloadedFile,
-                        onOpenFile = onOpenLocalFile,
-                        onDownloadUrl = onStartDownloadUrl
+                        onOpenFile = onOpenDownloadedFile,
+                        onDownloadUrl = onStartDownloadUrl,
+                        onPauseDownload = onPauseDownload,
+                        onResumeDownload = onResumeDownload,
+                        onCancelDownload = onCancelDownload,
+                        onDismissDownload = onDismissDownload
                     )
                 }
             }
@@ -439,15 +446,29 @@ fun FormatChip(text: String, icon: ImageVector) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun RecentFileCard(item: RecentFirmwareItem, onClick: () -> Unit) {
+fun RecentFileCard(
+    item: RecentFirmwareItem,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {}
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            containerColor = if (isSelected) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            }
         )
     ) {
         Row(
@@ -456,6 +477,13 @@ fun RecentFileCard(item: RecentFirmwareItem, onClick: () -> Unit) {
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (isSelectionMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onClick() }
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
             Box(
                 modifier = Modifier
                     .size(42.dp)
@@ -464,7 +492,7 @@ fun RecentFileCard(item: RecentFirmwareItem, onClick: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Archive,
+                    imageVector = Icons.Default.Unarchive,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(24.dp)
@@ -479,7 +507,7 @@ fun RecentFileCard(item: RecentFirmwareItem, onClick: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${item.detectedFormat} • ${(item.sizeBytes / (1024 * 1024)).coerceAtLeast(1)} MB",
+                    text = "${item.detectedFormat} • ${formatBytes(item.sizeBytes)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

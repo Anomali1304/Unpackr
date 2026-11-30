@@ -1,5 +1,6 @@
 package com.unpackr.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +60,10 @@ fun ExtractingScreen(
 ) {
     var showCancelDialog by remember { mutableStateOf(false) }
     val animatedProgress by animateFloatAsState(targetValue = progress, label = "progressAnim")
+
+    BackHandler {
+        showCancelDialog = true
+    }
 
     val speedMb = speedBytesPerSec / (1024.0 * 1024.0)
     val etaFormatted = if (etaSeconds > 0) {

@@ -1,22 +1,25 @@
 # Unpackr
 
-Unpackr is an open-source Android application designed for inspecting, unpacking, and extracting flashable partition images (`boot.img`, `init_boot.img`, `vbmeta.img`, `vendor_boot.img`, `super.img`, `system.img`, etc.) directly on Android devices.
+Unpackr is an Android application for inspecting, unpacking, and extracting flashable partition images (`boot.img`, `init_boot.img`, `vbmeta.img`, `vendor_boot.img`, `super.img`, `system.img`, etc.) directly on Android devices.
 
-It operates entirely in user-space with **zero native binary dependencies (`.so` / NDK)**. The entire decoding engine is written in Kotlin and Android ART-compatible Java standard libraries.
+The entire container parser, Protobuf payload decoder, and block reconstruction engine is written in **Kotlin and pure JVM libraries** (with no custom C/C++ NDK code, using `zstd-jni` for Zstandard-compressed A/B payload chunks).
 
 ---
 
-## Technical Highlights
+## Key Features & Technical Highlights
 
-- **User-Space Sandbox & Zero Native Binaries**: Runs inside the standard Android application sandbox using high-performance NIO channels (`FileChannel`, `ByteBuffer`). Does not bundle compiled ELF binaries.
-- **HTTP Range Streaming & ROM Downloader**: Supports inspecting and selectively extracting partitions directly from remote download URLs using HTTP `Range` requests (optimized specifically for OTA/Recovery `.zip` archives containing `payload.bin` or `system.new.dat.br`). Features a dedicated **Downloader Tab** that saves full ROM packages (including Fastboot `.tgz` / `.zip`) directly into internal storage under `/sdcard/Download/Unpackr`, allowing users to manage, inspect, or delete downloaded packages directly within the app.
-- **Tabbed Interface & Recent Archives**: Clean 3-tab navigation (Home, Recents, and Downloader) for quick access to recent firmware entries and internal storage management.
-- **Unified & Unfiltered Partition Listing**: Lists all partition images (`boot.img`, `system.img`, `vendor.img`, `super.img`, `vbmeta.img`, etc.) equally without categorizing or hiding items behind preset filters, giving complete user control with single-tap **Select All** and **Clear Selection** actions.
-- **High-Speed Inspection Engine**: Deferred Protobuf operation parsing, 512KB dual head/tail pre-buffering, and in-memory ZIP Central Directory caching allow instant inspection (~1 ms for local archives, ~2 HTTP Range requests for remote URLs).
-- **Fastboot TGZ & ZIP64 Engine**: Positional Zip64 Central Directory parser (>4GB archives) and stream-optimized Fastboot TGZ decompressor for factory image packages.
-- **Cryptographic Verification**: Automatically verifies block-level and partition-level SHA-256 hashes against embedded manifests.
-- **Background Execution**: Long-running extraction tasks run inside an Android Foreground Service with wake locks and notification progress reporting.
-- **Google Material You & Fluid UI**: Pure Material Design 3 interface featuring adaptive vector icons, dynamic Monet palette theme, and fluid motion physics.
+- **Kotlin/JVM Engine with No Custom NDK Code**: Runs inside the standard Android application sandbox using NIO channels (`FileChannel`, `ByteBuffer`) and JVM decoders.
+- **Fastest Server Selection & HTTP Range Streaming**: Automatically benchmarks DNS IP latency (TCP RTT) and races supported CDN mirrors concurrently (`FastestServerResolver`) before inspecting remote OTA `.zip` URLs via HTTP `Range` requests—avoiding full downloads just to list partitions.
+- **Multi-Stream ROM Downloader**: Integrated **Downloads** tab featuring 4-stream parallel HTTP Range downloading (`RomDownloader`), live progress bars with speed (`MB/s`) and ETA, **Pause / Resume / Cancel** controls, and direct handoff from the Archive Inspector (**Download Full ROM**).
+- **Scoped Public Downloads Storage**: Extracted partition images are saved directly to `/sdcard/Download/Unpackr/<archive_name>/` and full ROM downloads to `/sdcard/Download/Unpackr/` via `MediaStore.Downloads` without requiring broad storage permissions (`MANAGE_EXTERNAL_STORAGE`).
+- **Pre-Operation Storage Estimation**: Checks available internal storage via `StatFs` (`StorageHelper`) before downloading ROMs or extracting partitions and warns if free space is insufficient.
+- **3-Tab Interface & Persistent History**: Clean navigation across **Home**, **History**, and **Downloads**, backed by Jetpack DataStore (`UnpackrPreferences`) with persistable SAF URI access and long-press multi-select (**Select All** / individual selection) to delete history entries.
+- **Safety & Back Navigation Guards**: Prevents accidental exits with confirmation dialogs when cancelling an active inspection, aborting extraction, or leaving from the Home tab.
+- **Unified Partition Selection**: Lists all detected partitions cleanly with search filtering, **Select All**, and contextual **Clear Selection** once all partitions are selected.
+- **High-Speed Inspection Engine**: Deferred Protobuf operation parsing, head/tail pre-buffering, and positional ZIP32/ZIP64 Central Directory indexing.
+- **Cryptographic Verification**: Automatically verifies block-level and partition-level SHA-256 hashes against embedded payload manifests when available.
+- **Background Extraction Service**: Long-running extraction tasks run inside an Android Foreground Service (`ExtractionService`) with notification progress updates.
+- **Material 3 & Dynamic Monet UI**: Uses official Google Material `Unarchive` adaptive & themed monochrome icons and an Android 12+ dynamic Monet splash screen (`Theme.App.Starting`).
 
 ---
 
@@ -29,9 +32,9 @@ It operates entirely in user-space with **zero native binary dependencies (`.so`
 | **Dynamic Partitions (`super.img`)** | `0x616C0D41` (`LP_METADATA_GEOMETRY_MAGIC`) | Parses `liblp` metadata tables, partition descriptor groups, and extent maps. Assembles contiguous or sparse logical partitions (`system`, `vendor`, `product`, `odm`, `system_ext`). |
 | **Fastboot Factory ZIP / ZIP64** | `PK\x03\x04` / `PK\x01\x02` (ZIP32/ZIP64) | Positional Zip64 Central Directory parser with nested `image-*.zip` discovery and anti-Zip-Slip path traversal verification. |
 | **Fastboot TGZ / TAR Archives** | `.tgz`, `.tar.gz`, POSIX USTAR | Stream-optimized GZIP decompressor and USTAR record parser with early-stop inspection to save network data. |
-| **Android Block OTA (`new.dat.br`)** | `*.transfer.list` + `system.new.dat[.br/.xz]` | Decodes transfer list commands (`new`, `erase`, `zero`), decompresses Brotli (RFC 7932 pure JVM) or XZ streams, and re-orders sparse block extents into byte-accurate linear disk images. |
-| **Samsung Binary Archives** | USTAR POSIX TAR (`.tar` / `.tar.md5`) | Parses 512-byte USTAR record headers and streams real-time LZ4 frame decompression (`.img.lz4`) directly to storage. |
-| **Proprietary Vendor Archives** | OFP (Oppo/Realme), OZIP, NB0, PAC | Diagnostic probe identifies format, displays technical explanation of vendor proprietary cipher requirements, and suggests standard desktop alternatives. |
+| **Android Block OTA (`new.dat.br`)** | `*.transfer.list` + `system.new.dat[.br/.xz]` | Decodes transfer list commands (`new`, `erase`, `zero`), decompresses Brotli (`brotli-dec`) or XZ streams, and re-orders sparse block extents into linear disk images. |
+| **Samsung Odin Archives** | USTAR POSIX TAR (`.tar` / `.tar.md5`) | Parses 512-byte USTAR record headers and streams LZ4 frame decompression (`.img.lz4`) directly to storage. |
+| **Proprietary Vendor Archives** | OFP (Oppo/Realme), OZIP, NB0, PAC | Diagnostic probe identifies the container, explains vendor encryption constraints, and recommends desktop tools. |
 
 ---
 
@@ -44,7 +47,8 @@ It operates entirely in user-space with **zero native binary dependencies (`.so`
                                         │
                  ┌──────────────────────┴──────────────────────┐
                  ▼                                             ▼
-       FileChannelSource (SAF)                       HttpFirmwareSource (Range)
+       UriFirmwareSource (SAF)                       HttpFirmwareSource (Range)
+       LocalFileSource (NIO)                         + FastestServerResolver
                  │                                             │
                  └──────────────────────┬──────────────────────┘
                                         │
@@ -59,21 +63,22 @@ It operates entirely in user-space with **zero native binary dependencies (`.so`
          └──────────────────────────────┼──────────────────────────────┘
                                         │
                                         ▼
-                           ExtractionEngine (Flow API)
+                           FirmwareHandler (Flow API)
                                         │
                  ┌──────────────────────┴──────────────────────┐
                  ▼                                             ▼
        ExtractionService (Worker)                     UnpackrViewModel
-                 │                                             │
+                 │                                     + RomDownloader / DataStore
                  ▼                                             ▼
       System Notification                           Jetpack Compose UI
+                                                 (/sdcard/Download/Unpackr/<zip>/)
 ```
 
 ### IO & Memory Efficiency
 Unpackr avoids buffering entire archives in RAM:
-- Reads are performed through targeted byte windows (e.g., 64 KB to 2 MB) using zero-copy NIO channels.
+- Reads are performed through targeted byte windows using NIO channels and bounded buffers.
 - Archive structures (ZIP Central Directory, Protobuf headers, TAR records) are indexed positionally from the source without scanning every intervening byte.
-- Streamed decompressors pipe directly into verified output files.
+- Streamed decompressors pipe directly into staged files before exporting cleanly to public storage via `MediaStore`.
 
 ---
 
@@ -83,18 +88,23 @@ Unpackr avoids buffering entire archives in RAM:
 unpackr/
 ├── .github/
 │   └── workflows/
-│       └── build-apk.yml           # Automated CI workflow building release & debug APKs
+│       └── build-apk.yml                    # Automated CI workflow building debug & release APKs
 ├── app/
-│   ├── build.gradle.kts            # App module configuration & dependencies
+│   ├── build.gradle.kts                     # App module configuration & dependencies
 │   └── src/
 │       ├── main/
-│       │   ├── AndroidManifest.xml # Service declarations & permissions
+│       │   ├── AndroidManifest.xml          # Service declarations, launcher theme & permissions
 │       │   ├── java/com/unpackr/
-│       │   │   ├── MainActivity.kt # Entry point & navigation routing
+│       │   │   ├── MainActivity.kt          # Entry point, splash screen, back guards & screen routing
 │       │   │   ├── engine/
-│       │   │   │   ├── FormatDetector.kt       # Format identification heuristics
-│       │   │   │   ├── Models.kt               # Partition definitions & event types
-│       │   │   │   ├── handler/                # Format extraction implementations
+│       │   │   │   ├── detector/
+│       │   │   │   │   └── FormatDetector.kt
+│       │   │   │   ├── model/
+│       │   │   │   │   └── Models.kt
+│       │   │   │   ├── payload/
+│       │   │   │   │   └── PayloadProto.kt
+│       │   │   │   ├── handler/
+│       │   │   │   │   ├── FirmwareHandler.kt
 │       │   │   │   │   ├── AbPayloadHandler.kt
 │       │   │   │   │   ├── FastbootTarHandler.kt
 │       │   │   │   │   ├── FastbootZipHandler.kt
@@ -103,21 +113,27 @@ unpackr/
 │       │   │   │   │   ├── SparseImageHandler.kt
 │       │   │   │   │   ├── SuperImageHandler.kt
 │       │   │   │   │   └── UnsupportedAndSpecializedHandlers.kt
-│       │   │   │   ├── source/                 # IO source abstractions
-│       │   │   │   │   ├── FileChannelSource.kt
+│       │   │   │   ├── source/
 │       │   │   │   │   ├── FirmwareSource.kt
-│       │   │   │   │   └── HttpFirmwareSource.kt
+│       │   │   │   │   ├── HttpFirmwareSource.kt
+│       │   │   │   │   └── FastestServerResolver.kt
 │       │   │   │   └── zip/
-│       │   │   │       └── ZipReader.kt        # Positional ZIP32 & ZIP64 reader
+│       │   │   │       └── ZipReader.kt     # Positional ZIP32 & ZIP64 reader
 │       │   │   ├── service/
-│       │   │   │   └── ExtractionService.kt    # Foreground service worker
-│       │   │   └── ui/                         # Jetpack Compose UI
-│       │   │       ├── screens/                # Screen composables
-│       │   │       └── viewmodel/              # State management
-│       │   └── res/                            # Resources & string tables
-│       └── test/                               # JVM engine unit tests
-├── build.gradle.kts                # Root build script
-├── gradle/                         # Gradle version catalog & wrapper
+│       │   │   │   └── ExtractionService.kt # Foreground extraction worker
+│       │   │   ├── util/
+│       │   │   │   ├── PublicDownloadsHelper.kt # MediaStore export & subfolder listing
+│       │   │   │   ├── RomDownloader.kt         # Multi-stream HTTP downloader
+│       │   │   │   ├── StorageHelper.kt         # StatFs free-space estimation
+│       │   │   │   └── UnpackrPreferences.kt    # DataStore history & options persistence
+│       │   │   └── ui/
+│       │   │       ├── screens/             # Jetpack Compose screens & tabs
+│       │   │       ├── theme/               # Material 3 & dynamic Monet color theme
+│       │   │       └── viewmodel/           # UnpackrViewModel state management
+│       │   └── res/                         # Adaptive/Monet icons, splash, strings & themes
+│       └── test/                            # JVM unit tests
+├── build.gradle.kts                         # Root build script
+├── gradle/                                  # Gradle version catalog & wrapper
 └── README.md
 ```
 
@@ -127,7 +143,7 @@ unpackr/
 
 ### Prerequisites
 - Android Studio Ladybug / Meerkat or standalone JDK 17+
-- Android SDK with Platforms 29 through 36
+- Android SDK with Platforms 29 through 36 (`minSdk = 29`, `targetSdk = 36`)
 - Gradle 8.11+ / 9.x
 
 ### Build Release APK
@@ -142,8 +158,8 @@ gradle :app:assembleRelease
 The compiled release APK will be located at:
 `app/build/outputs/apk/release/app-release.apk`
 
-### Run Engine Tests
-Unpackr features standard JVM unit tests validating Protobuf decoding, sparse header parsing, `liblp` metadata inspection, and ZIP Central Directory operations:
+### Run Unit Tests
+Unpackr includes JVM unit tests covering Protobuf decoding, sparse/super/ZIP engine parsing, DataStore persistence, and download folder mapping:
 ```bash
 gradle :app:testDebugUnitTest
 ```
@@ -152,23 +168,21 @@ gradle :app:testDebugUnitTest
 
 ## Continuous Integration (GitHub Actions)
 
-This repository includes a ready-to-use GitHub Actions workflow (`.github/workflows/build-apk.yml`) that:
-1. Runs the test suite on every push and pull request.
-2. Compiles both **Debug** and **Release APKs** (never AABs).
-3. Uploads the generated APK files as workflow artifacts.
-4. Automatically attaches the APKs to GitHub Releases when a version tag (`v*.*.*`) is pushed.
+This repository includes a GitHub Actions workflow (`.github/workflows/build-apk.yml`) that:
+1. Runs the unit test suite on pushes and pull requests.
+2. Compiles both **Debug** and **Release APKs**.
+3. Uploads the generated APKs as workflow artifacts and attaches them to GitHub Releases on version tags (`v*.*.*`).
 
 ---
 
 ## Security & Scoped Storage
 
-- **Storage Access Framework (SAF)**: Unpackr adheres strictly to Android Scoped Storage guidelines. It never requests broad file manager permissions (`MANAGE_EXTERNAL_STORAGE`).
-- **Path Traversal Protection**: All archive entry filenames are sanitized to prevent directory traversal attacks (Zip-Slip vulnerability).
-- **Integrity Validation**: SHA-256 hash checks are calculated inline as bytes are decompressed and written, immediately identifying corrupt blocks.
+- **Storage Access Framework (SAF) & MediaStore**: Adheres to Android Scoped Storage without requesting `MANAGE_EXTERNAL_STORAGE` or broad media permissions.
+- **Path Traversal Protection**: Archive entry names and export paths are sanitized against Zip-Slip directory traversal.
+- **Integrity Validation**: SHA-256 verification digests are computed against payload manifests when available.
 
 ---
 
 ## License
 
-This project is licensed under the Apache License 2.0. See the `LICENSE` file for details.
-All format implementations were developed based on publicly available AOSP specifications.
+Licensed under the Apache License 2.0. Format handlers were implemented from publicly available AOSP specifications.

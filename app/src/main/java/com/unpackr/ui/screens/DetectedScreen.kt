@@ -370,21 +370,24 @@ fun DetectedScreen(
 
             // Selection Action Chips
             item {
+                val allSelected = selectedPartitions.size == info.partitions.size && info.partitions.isNotEmpty()
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FilterChip(
-                        selected = selectedPartitions.size == info.partitions.size && info.partitions.isNotEmpty(),
+                        selected = allSelected,
                         onClick = onSelectAll,
                         label = { Text(stringResource(R.string.detected_select_all)) }
                     )
-                    FilterChip(
-                        selected = selectedPartitions.isEmpty(),
-                        onClick = onDeselectAll,
-                        label = { Text(stringResource(R.string.detected_deselect_all)) }
-                    )
+                    AnimatedVisibility(visible = allSelected) {
+                        FilterChip(
+                            selected = true,
+                            onClick = onDeselectAll,
+                            label = { Text(stringResource(R.string.detected_deselect_all)) }
+                        )
+                    }
                 }
             }
 

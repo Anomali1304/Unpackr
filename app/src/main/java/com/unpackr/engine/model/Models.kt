@@ -63,7 +63,9 @@ data class ExtractedFile(
     val partitionName: String,
     val file: File,
     val sizeBytes: Long,
-    val sha256: String
+    val sha256: String,
+    val contentUri: String? = null,
+    val displayPath: String = file.absolutePath
 )
 
 /**

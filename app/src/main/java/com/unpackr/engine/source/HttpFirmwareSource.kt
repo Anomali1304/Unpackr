@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
  */
 class HttpFirmwareSource(
     val url: String,
-    private val client: OkHttpClient = defaultClient()
+    private val client: OkHttpClient = FastestServerResolver.sharedClient
 ) : FirmwareSource {
 
     companion object {
@@ -23,17 +23,13 @@ class HttpFirmwareSource(
         private const val HEAD_CACHE_SIZE = 512 * 1024 // 512KB cache for head (captures headers, payload manifest)
         private const val TAIL_CACHE_SIZE = 512 * 1024 // 512KB cache for tail (captures EOCD, zip64, central directory)
 
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .followSslRedirects(true)
-            .build()
+        fun defaultClient(): OkHttpClient = FastestServerResolver.sharedClient
     }
 
     override val size: Long
     val supportsRange: Boolean
     val fileName: String
+    val activeUrl: String
 
     private var headCache: ByteArray? = null
     private var tailCache: ByteArray? = null
@@ -44,9 +40,21 @@ class HttpFirmwareSource(
     private val PREFETCH_SIZE = 1024 * 1024 // 1 MB prefetch buffer for smooth streaming
 
     init {
+        val candidates = FastestServerResolver.buildCandidateUrls(url)
+        val selectedUrl = if (candidates.size > 1) {
+            try {
+                FastestServerResolver.probeFastestBlocking(url, client).resolvedUrl
+            } catch (_: Exception) {
+                url
+            }
+        } else {
+            url
+        }
+        activeUrl = selectedUrl
+
         // Fetch head chunk (512KB) to inspect size and headers
         val headProbeReq = Request.Builder()
-            .url(url)
+            .url(activeUrl)
             .header("User-Agent", USER_AGENT)
             .header("Range", "bytes=0-${HEAD_CACHE_SIZE - 1}")
             .get()
@@ -101,7 +109,7 @@ class HttpFirmwareSource(
         if (supportsRange && size > TAIL_CACHE_SIZE && isZipHead) {
             tailOffset = (size - TAIL_CACHE_SIZE).coerceAtLeast(0L)
             val tailReq = Request.Builder()
-                .url(url)
+                .url(activeUrl)
                 .header("User-Agent", USER_AGENT)
                 .header("Range", "bytes=$tailOffset-${size - 1}")
                 .get()
@@ -161,7 +169,7 @@ class HttpFirmwareSource(
         val endPosition = position + fetchSize - 1
 
         val req = Request.Builder()
-            .url(url)
+            .url(activeUrl)
             .header("User-Agent", USER_AGENT)
             .header("Range", "bytes=$position-$endPosition")
             .build()
