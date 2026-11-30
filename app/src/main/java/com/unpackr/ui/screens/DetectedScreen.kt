@@ -2,6 +2,7 @@ package com.unpackr.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.unpackr.ui.theme.expressivePressScale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -381,7 +383,11 @@ fun DetectedScreen(
                         onClick = onSelectAll,
                         label = { Text(stringResource(R.string.detected_select_all)) }
                     )
-                    AnimatedVisibility(visible = allSelected) {
+                    AnimatedVisibility(
+                        visible = allSelected,
+                        enter = scaleIn(animationSpec = spring(dampingRatio = 0.78f, stiffness = 500f), initialScale = 0.85f) + fadeIn(),
+                        exit = scaleOut(targetScale = 0.85f) + fadeOut()
+                    ) {
                         FilterChip(
                             selected = true,
                             onClick = onDeselectAll,
@@ -407,6 +413,11 @@ fun DetectedScreen(
                 PartitionItemCard(
                     partition = partition,
                     isSelected = isSelected,
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = spring(stiffness = 500f),
+                        placementSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+                        fadeOutSpec = spring(stiffness = 500f)
+                    ),
                     onToggle = { onTogglePartition(partition.name) }
                 )
             }
@@ -421,21 +432,35 @@ fun PartitionItemCard(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val containerColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-    }
-    val contentColor = if (isSelected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        },
+        animationSpec = spring(stiffness = 450f),
+        label = "partition_bg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = spring(stiffness = 450f),
+        label = "partition_fg"
+    )
+    val interactionSource = remember { MutableInteractionSource() }
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onToggle)
+            .expressivePressScale(interactionSource, pressedScale = 0.98f)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onToggle
+            )
             .testTag("partition_card_${partition.name}"),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(

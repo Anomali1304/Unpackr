@@ -1,6 +1,9 @@
 package com.unpackr.ui.screens
 
 import android.content.Context
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -181,6 +184,11 @@ fun DownloaderTab(
             items(activeDownloads, key = { it.id }) { task ->
                 ActiveDownloadCard(
                     task = task,
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = spring(stiffness = 500f),
+                        placementSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+                        fadeOutSpec = spring(stiffness = 500f)
+                    ),
                     onPause = { onPauseDownload(task.id) },
                     onResume = { onResumeDownload(task.id) },
                     onCancel = { onCancelDownload(task.id) },
@@ -271,6 +279,11 @@ fun DownloaderTab(
             items(downloadedFiles, key = { it.contentUri?.toString() ?: it.file.absolutePath }) { item ->
                 DownloadedFileCard(
                     item = item,
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = spring(stiffness = 500f),
+                        placementSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+                        fadeOutSpec = spring(stiffness = 500f)
+                    ),
                     onOpen = { onOpenFile(item) },
                     onDelete = { fileToDelete = item }
                 )
@@ -282,11 +295,17 @@ fun DownloaderTab(
 @Composable
 fun ActiveDownloadCard(
     task: ActiveDownloadTask,
+    modifier: Modifier = Modifier,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onCancel: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val animatedFraction by animateFloatAsState(
+        targetValue = task.progressFraction,
+        animationSpec = spring(stiffness = 280f),
+        label = "dl_progress_anim"
+    )
     val percent = (task.progressFraction * 100f).toInt()
     val statusText = when (task.status) {
         DownloadStatus.PREPARING -> "Connecting to fastest server…"
@@ -306,7 +325,9 @@ fun ActiveDownloadCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f)),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (task.status == DownloadStatus.FAILED) {
@@ -391,7 +412,7 @@ fun ActiveDownloadCard(
                 )
             } else {
                 LinearProgressIndicator(
-                    progress = { task.progressFraction },
+                    progress = { animatedFraction },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(8.dp)
@@ -418,11 +439,12 @@ fun ActiveDownloadCard(
 @Composable
 fun DownloadedFileCard(
     item: DownloadedFileItem,
+    modifier: Modifier = Modifier,
     onOpen: () -> Unit,
     onDelete: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)

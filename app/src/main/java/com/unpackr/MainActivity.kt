@@ -13,10 +13,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -42,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,6 +53,8 @@ import com.unpackr.ui.screens.OptionsBottomSheet
 import com.unpackr.ui.screens.ResultScreen
 import com.unpackr.ui.screens.SettingsScreen
 import com.unpackr.ui.screens.UnsupportedScreen
+import com.unpackr.ui.theme.ExpressiveMotion
+import com.unpackr.ui.theme.PredictiveBackContainer
 import com.unpackr.ui.theme.UnpackrTheme
 import com.unpackr.ui.viewmodel.ScreenState
 import com.unpackr.ui.viewmodel.UnpackrViewModel
@@ -68,7 +70,7 @@ class MainActivity : ComponentActivity() {
         splashScreen.setOnExitAnimationListener { splashScreenView ->
             splashScreenView.view.animate()
                 .alpha(0f)
-                .setDuration(250L)
+                .setDuration(260L)
                 .withEndAction { splashScreenView.remove() }
                 .start()
         }
@@ -118,11 +120,6 @@ fun UnpackrApp(viewModel: UnpackrViewModel) {
     var showOptionsSheet by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
     var showCancelInspectDialog by remember { mutableStateOf(false) }
-
-    // Confirmation dialog when pressing Back while inspecting an archive/URL
-    BackHandler(enabled = isLoading) {
-        showCancelInspectDialog = true
-    }
 
     if (showCancelInspectDialog) {
         AlertDialog(
@@ -207,80 +204,89 @@ fun UnpackrApp(viewModel: UnpackrViewModel) {
         AnimatedContent(
             targetState = screenState,
             transitionSpec = {
-                val tweenSpec = tween<IntOffset>(
-                    durationMillis = 220,
-                    easing = FastOutSlowInEasing
-                )
-
                 if (targetState is ScreenState.Home) {
-                    (slideInHorizontally(animationSpec = tweenSpec) { -it / 3 } + fadeIn(animationSpec = tween(150)))
-                        .togetherWith(slideOutHorizontally(animationSpec = tweenSpec) { it / 3 } + fadeOut(animationSpec = tween(150)))
+                    (slideInHorizontally(animationSpec = ExpressiveMotion.SpatialOffset) { -it / 5 } +
+                        scaleIn(animationSpec = ExpressiveMotion.SpatialDefault, initialScale = 0.96f) +
+                        fadeIn(animationSpec = tween(220)))
+                        .togetherWith(
+                            slideOutHorizontally(animationSpec = ExpressiveMotion.SpatialOffset) { it / 4 } +
+                                scaleOut(animationSpec = ExpressiveMotion.SpatialDefault, targetScale = 0.92f) +
+                                fadeOut(animationSpec = tween(160))
+                        )
                 } else {
-                    (slideInHorizontally(animationSpec = tweenSpec) { it / 3 } + fadeIn(animationSpec = tween(150)))
-                        .togetherWith(slideOutHorizontally(animationSpec = tweenSpec) { -it / 3 } + fadeOut(animationSpec = tween(150)))
+                    (slideInHorizontally(animationSpec = ExpressiveMotion.SpatialOffset) { it / 4 } +
+                        scaleIn(animationSpec = ExpressiveMotion.SpatialDefault, initialScale = 0.94f) +
+                        fadeIn(animationSpec = tween(220)))
+                        .togetherWith(
+                            slideOutHorizontally(animationSpec = ExpressiveMotion.SpatialOffset) { -it / 5 } +
+                                scaleOut(animationSpec = ExpressiveMotion.SpatialDefault, targetScale = 0.96f) +
+                                fadeOut(animationSpec = tween(160))
+                        )
                 }
             },
             label = "screen_transition"
         ) { state ->
             when (state) {
                 is ScreenState.Home -> {
-                    BackHandler(enabled = !isLoading) {
-                        if (mainTab != 0) {
-                            viewModel.setMainTab(0)
-                        } else {
-                            showExitDialog = true
-                        }
+                    BackHandler(enabled = !isLoading && mainTab == 0) {
+                        showExitDialog = true
                     }
 
-                    HomeScreen(
-                        isLoading = isLoading,
-                        errorMessage = errorMessage,
-                        recentFiles = recentFiles,
-                        downloadedFiles = downloadedFiles,
-                        activeDownloads = activeDownloads,
-                        selectedTab = mainTab,
-                        onTabSelected = { viewModel.setMainTab(it) },
-                        onFileSelected = { uri -> viewModel.loadFirmwareUri(uri) },
-                        onUrlSubmitted = { url -> viewModel.loadFirmwareUrl(url) },
-                        onRecentItemSelected = { item -> viewModel.loadRecentItem(item) },
-                        onNavigateSettings = { viewModel.navigateTo(ScreenState.Settings) },
-                        onRefreshDownloads = { viewModel.refreshDownloadedFiles() },
-                        onDeleteDownloadedFile = { item, callback -> viewModel.deleteDownloadedFile(item, callback) },
-                        onOpenDownloadedFile = { item -> viewModel.openDownloadedFile(item) },
-                        onStartDownloadUrl = { url, ctx -> viewModel.startDownloadToUnpackr(url, ctx) },
-                        onPauseDownload = { id -> viewModel.pauseDownload(id) },
-                        onResumeDownload = { id -> viewModel.resumeDownload(id) },
-                        onCancelDownload = { id -> viewModel.cancelDownload(id) },
-                        onDismissDownload = { id -> viewModel.dismissDownload(id) },
-                        onClearRecents = { viewModel.clearRecentItems() },
-                        onDeleteSelectedRecents = { keys -> viewModel.deleteRecentItems(keys) }
-                    )
+                    PredictiveBackContainer(
+                        enabled = !isLoading && mainTab != 0,
+                        onBack = { viewModel.setMainTab(0) }
+                    ) {
+                        HomeScreen(
+                            isLoading = isLoading,
+                            errorMessage = errorMessage,
+                            recentFiles = recentFiles,
+                            downloadedFiles = downloadedFiles,
+                            activeDownloads = activeDownloads,
+                            selectedTab = mainTab,
+                            onTabSelected = { viewModel.setMainTab(it) },
+                            onFileSelected = { uri -> viewModel.loadFirmwareUri(uri) },
+                            onUrlSubmitted = { url -> viewModel.loadFirmwareUrl(url) },
+                            onRecentItemSelected = { item -> viewModel.loadRecentItem(item) },
+                            onNavigateSettings = { viewModel.navigateTo(ScreenState.Settings) },
+                            onRefreshDownloads = { viewModel.refreshDownloadedFiles() },
+                            onDeleteDownloadedFile = { item, callback -> viewModel.deleteDownloadedFile(item, callback) },
+                            onOpenDownloadedFile = { item -> viewModel.openDownloadedFile(item) },
+                            onStartDownloadUrl = { url, ctx -> viewModel.startDownloadToUnpackr(url, ctx) },
+                            onPauseDownload = { id -> viewModel.pauseDownload(id) },
+                            onResumeDownload = { id -> viewModel.resumeDownload(id) },
+                            onCancelDownload = { id -> viewModel.cancelDownload(id) },
+                            onDismissDownload = { id -> viewModel.dismissDownload(id) },
+                            onClearRecents = { viewModel.clearRecentItems() },
+                            onDeleteSelectedRecents = { keys -> viewModel.deleteRecentItems(keys) }
+                        )
+                    }
                 }
 
                 is ScreenState.Detected -> {
-                    BackHandler(enabled = !isLoading) {
-                        viewModel.navigateTo(ScreenState.Home)
-                    }
-
-                    DetectedScreen(
-                        info = state.info,
-                        match = state.match,
-                        selectedPartitions = selectedPartitions,
-                        searchQuery = searchQuery,
-                        isRemoteUrl = state.isRemoteUrl,
-                        remoteFileName = state.remoteFileName,
-                        remoteFileSize = state.remoteFileSize,
-                        onSearchQueryChange = { viewModel.updateSearchQuery(it) },
-                        onTogglePartition = { viewModel.togglePartition(it) },
-                        onSelectAll = { viewModel.selectAll(state.info.partitions) },
-                        onDeselectAll = { viewModel.deselectAll() },
-                        onSelectCommon = { viewModel.selectCommon(state.info.partitions) },
-                        onSelectSystem = { viewModel.selectSystem(state.info.partitions) },
-                        onOptionsClick = { showOptionsSheet = true },
-                        onStartExtraction = { viewModel.startExtraction() },
-                        onDownloadFullRom = { viewModel.downloadFullRom(context) },
+                    PredictiveBackContainer(
+                        enabled = !isLoading,
                         onBack = { viewModel.navigateTo(ScreenState.Home) }
-                    )
+                    ) {
+                        DetectedScreen(
+                            info = state.info,
+                            match = state.match,
+                            selectedPartitions = selectedPartitions,
+                            searchQuery = searchQuery,
+                            isRemoteUrl = state.isRemoteUrl,
+                            remoteFileName = state.remoteFileName,
+                            remoteFileSize = state.remoteFileSize,
+                            onSearchQueryChange = { viewModel.updateSearchQuery(it) },
+                            onTogglePartition = { viewModel.togglePartition(it) },
+                            onSelectAll = { viewModel.selectAll(state.info.partitions) },
+                            onDeselectAll = { viewModel.deselectAll() },
+                            onSelectCommon = { viewModel.selectCommon(state.info.partitions) },
+                            onSelectSystem = { viewModel.selectSystem(state.info.partitions) },
+                            onOptionsClick = { showOptionsSheet = true },
+                            onStartExtraction = { viewModel.startExtraction() },
+                            onDownloadFullRom = { viewModel.downloadFullRom(context) },
+                            onBack = { viewModel.navigateTo(ScreenState.Home) }
+                        )
+                    }
 
                     if (showOptionsSheet) {
                         OptionsBottomSheet(
@@ -302,42 +308,47 @@ fun UnpackrApp(viewModel: UnpackrViewModel) {
                 }
 
                 is ScreenState.Result -> {
-                    BackHandler {
-                        viewModel.navigateTo(ScreenState.Home)
+                    PredictiveBackContainer(
+                        onBack = { viewModel.navigateTo(ScreenState.Home) }
+                    ) {
+                        ResultScreen(
+                            successful = state.successful,
+                            failed = state.failed,
+                            durationMs = state.durationMs,
+                            onDone = { viewModel.navigateTo(ScreenState.Home) }
+                        )
                     }
-
-                    ResultScreen(
-                        successful = state.successful,
-                        failed = state.failed,
-                        durationMs = state.durationMs,
-                        onDone = { viewModel.navigateTo(ScreenState.Home) }
-                    )
                 }
 
                 is ScreenState.Unsupported -> {
-                    BackHandler {
-                        viewModel.navigateTo(ScreenState.Home)
-                    }
-
-                    UnsupportedScreen(
-                        title = state.title,
-                        reason = state.reason,
-                        solution = state.solution,
-                        technical = state.technical,
+                    PredictiveBackContainer(
                         onBack = { viewModel.navigateTo(ScreenState.Home) }
-                    )
+                    ) {
+                        UnsupportedScreen(
+                            title = state.title,
+                            reason = state.reason,
+                            solution = state.solution,
+                            technical = state.technical,
+                            onBack = { viewModel.navigateTo(ScreenState.Home) }
+                        )
+                    }
                 }
 
                 is ScreenState.Settings -> {
-                    BackHandler {
-                        viewModel.navigateTo(ScreenState.Home)
-                    }
-
-                    SettingsScreen(
+                    PredictiveBackContainer(
                         onBack = { viewModel.navigateTo(ScreenState.Home) }
-                    )
+                    ) {
+                        SettingsScreen(
+                            onBack = { viewModel.navigateTo(ScreenState.Home) }
+                        )
+                    }
                 }
             }
+        }
+
+        // Highest priority BackHandler when archive/URL inspection is loading
+        BackHandler(enabled = isLoading) {
+            showCancelInspectDialog = true
         }
     }
 }

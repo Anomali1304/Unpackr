@@ -1,6 +1,8 @@
 package com.unpackr.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -111,7 +113,9 @@ fun RecentsTab(
         // Header card (switches seamlessly to selection toolbar when holding an item)
         item {
             ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(animationSpec = spring(dampingRatio = 0.80f, stiffness = 420f)),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.elevatedCardColors(
                     containerColor = if (isSelectionMode) {
@@ -283,6 +287,11 @@ fun RecentsTab(
                     item = item,
                     isSelectionMode = isSelectionMode,
                     isSelected = isSelected,
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = spring(stiffness = 500f),
+                        placementSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+                        fadeOutSpec = spring(stiffness = 500f)
+                    ),
                     onClick = {
                         if (isSelectionMode) {
                             selectedKeys = if (isSelected) selectedKeys - key else selectedKeys + key

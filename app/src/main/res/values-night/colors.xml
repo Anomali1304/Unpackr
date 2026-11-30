@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FF004D45</color>
-    <color name="splash_background">#FF0B2421</color>
-    <color name="splash_icon_tint">#FF4CDAD0</color>
+    <color name="ic_launcher_background">#FFD2F2EC</color>
+    <color name="ic_launcher_icon_primary">#FF005A50</color>
+    <color name="ic_launcher_icon_accent">#FF00897B</color>
+    <color name="splash_background">#FF242928</color>
+    <color name="splash_icon_tint">#FF80D8CE</color>
 </resources>

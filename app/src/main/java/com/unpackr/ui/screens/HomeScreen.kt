@@ -4,20 +4,37 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -26,6 +43,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.unpackr.R
+import com.unpackr.ui.theme.ExpressiveMotion
+import com.unpackr.ui.theme.expressivePressScale
 import com.unpackr.ui.viewmodel.DownloadedFileItem
 import com.unpackr.ui.viewmodel.RecentFirmwareItem
 import com.unpackr.util.ActiveDownloadTask
@@ -185,34 +204,80 @@ fun HomeScreen(
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
+                    val homeScale by animateFloatAsState(
+                        targetValue = if (selectedTab == 0) 1.12f else 1.0f,
+                        animationSpec = ExpressiveMotion.SpatialFast,
+                        label = "nav_home_scale"
+                    )
+                    val historyScale by animateFloatAsState(
+                        targetValue = if (selectedTab == 1) 1.12f else 1.0f,
+                        animationSpec = ExpressiveMotion.SpatialFast,
+                        label = "nav_history_scale"
+                    )
+                    val dlScale by animateFloatAsState(
+                        targetValue = if (selectedTab == 2) 1.12f else 1.0f,
+                        animationSpec = ExpressiveMotion.SpatialFast,
+                        label = "nav_dl_scale"
+                    )
                     NavigationBarItem(
                         selected = selectedTab == 0,
                         onClick = { onTabSelected(0) },
-                        icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                        icon = {
+                            Icon(
+                                imageVector = if (selectedTab == 0) Icons.Filled.Home else Icons.Outlined.Home,
+                                contentDescription = null,
+                                modifier = Modifier.graphicsLayer { scaleX = homeScale; scaleY = homeScale }
+                            )
+                        },
                         label = { Text(stringResource(R.string.nav_tab_home)) }
                     )
                     NavigationBarItem(
                         selected = selectedTab == 1,
                         onClick = { onTabSelected(1) },
-                        icon = { Icon(Icons.Default.History, contentDescription = null) },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.History,
+                                contentDescription = null,
+                                modifier = Modifier.graphicsLayer { scaleX = historyScale; scaleY = historyScale }
+                            )
+                        },
                         label = { Text(stringResource(R.string.nav_tab_recents)) }
                     )
                     NavigationBarItem(
                         selected = selectedTab == 2,
                         onClick = { onTabSelected(2) },
-                        icon = { Icon(Icons.Default.CloudDownload, contentDescription = null) },
+                        icon = {
+                            Icon(
+                                imageVector = if (selectedTab == 2) Icons.Filled.CloudDownload else Icons.Outlined.CloudDownload,
+                                contentDescription = null,
+                                modifier = Modifier.graphicsLayer { scaleX = dlScale; scaleY = dlScale }
+                            )
+                        },
                         label = { Text(stringResource(R.string.nav_tab_downloader)) }
                     )
                 }
             }
         }
     ) { innerPadding ->
-        Box(
+        AnimatedContent(
+            targetState = selectedTab,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (selectedTab) {
+                .padding(innerPadding),
+            transitionSpec = {
+                val forward = targetState > initialState
+                (slideInHorizontally(animationSpec = ExpressiveMotion.SpatialOffset) {
+                    if (forward) it / 4 else -it / 4
+                } + fadeIn(animationSpec = tween(190)))
+                    .togetherWith(
+                        slideOutHorizontally(animationSpec = ExpressiveMotion.SpatialOffset) {
+                            if (forward) -it / 6 else it / 6
+                        } + fadeOut(animationSpec = tween(140))
+                    )
+            },
+            label = "home_tab_transition"
+        ) { tab ->
+            when (tab) {
                 0 -> {
                     // Home Tab Content
                     LazyColumn(
@@ -222,8 +287,13 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                         contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp)
                     ) {
-                        if (errorMessage != null) {
-                            item {
+                        item {
+                            AnimatedVisibility(
+                                visible = errorMessage != null,
+                                enter = expandVertically(animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 420f)) + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                errorMessage?.let { msg ->
                                 Card(
                                     colors = CardDefaults.cardColors(
                                         containerColor = MaterialTheme.colorScheme.errorContainer
@@ -242,11 +312,12 @@ fun HomeScreen(
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Text(
-                                            text = errorMessage,
+                                            text = msg,
                                             color = MaterialTheme.colorScheme.onErrorContainer,
                                             style = MaterialTheme.typography.bodyMedium
                                         )
                                     }
+                                }
                                 }
                             }
                         }
@@ -306,13 +377,19 @@ fun HomeScreen(
 
                                     Spacer(modifier = Modifier.height(24.dp))
 
+                                    val localInteraction = remember { MutableInteractionSource() }
+                                    val urlInteraction = remember { MutableInteractionSource() }
+
                                     // Action 1: Open Local File
                                     Button(
                                         onClick = { filePicker.launch(arrayOf("*/*")) },
                                         enabled = !isLoading,
+                                        interactionSource = localInteraction,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(54.dp)
+                                            .expressivePressScale(localInteraction)
+                                            .animateContentSize()
                                             .testTag("pick_firmware_button"),
                                         shape = RoundedCornerShape(18.dp),
                                         colors = ButtonDefaults.buttonColors(
@@ -345,9 +422,11 @@ fun HomeScreen(
                                     FilledTonalButton(
                                         onClick = { showUrlDialog = true },
                                         enabled = !isLoading,
+                                        interactionSource = urlInteraction,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(50.dp)
+                                            .expressivePressScale(urlInteraction)
                                             .testTag("open_url_button"),
                                         shape = RoundedCornerShape(18.dp)
                                     ) {
@@ -452,13 +531,19 @@ fun RecentFileCard(
     item: RecentFirmwareItem,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {}
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .expressivePressScale(interactionSource, pressedScale = 0.98f)
+            .animateContentSize(animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f))
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
                 onClick = onClick,
                 onLongClick = onLongClick
             ),

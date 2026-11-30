@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ Monet system accent & surface colors -->
-    <color name="ic_launcher_background">@android:color/system_accent1_600</color>
-    <color name="splash_background">@android:color/system_accent1_50</color>
+    <!-- Android 12+ Light Mode Monet Material You palette -->
+    <color name="ic_launcher_background">@android:color/system_accent1_100</color>
+    <color name="ic_launcher_icon_primary">@android:color/system_accent1_700</color>
+    <color name="ic_launcher_icon_accent">@android:color/system_accent1_500</color>
+    <color name="splash_background">@android:color/system_neutral2_50</color>
     <color name="splash_icon_tint">@android:color/system_accent1_600</color>
 </resources>
