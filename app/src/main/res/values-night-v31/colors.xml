@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ Dark Mode Monet Material You palette (grey neutral surface, not plain black) -->
-    <color name="ic_launcher_background">@android:color/system_accent1_100</color>
-    <color name="ic_launcher_icon_primary">@android:color/system_accent1_700</color>
-    <color name="ic_launcher_icon_accent">@android:color/system_accent1_500</color>
+    <!-- Android 12+ Dark Mode Monet Material You splash palette (grey neutral surface, not plain black) -->
     <color name="splash_background">@android:color/system_neutral2_800</color>
     <color name="splash_icon_tint">@android:color/system_accent1_200</color>
 </resources>
