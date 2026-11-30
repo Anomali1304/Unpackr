@@ -1,15 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
-    <color name="ic_launcher_background">#FFD2F2EC</color>
-    <color name="ic_launcher_icon_primary">#FF005A50</color>
-    <color name="ic_launcher_icon_accent">#FF00897B</color>
-    <color name="splash_background">#FFEFF3F2</color>
-    <color name="splash_icon_tint">#FF006A60</color>
+    <!-- Pre-API 31 neutral Material You light grey splash fallback -->
+    <color name="splash_background">#FFF1F3F4</color>
+    <color name="splash_icon_tint">#FF3C4043</color>
 </resources>

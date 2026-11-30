@@ -3,8 +3,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Solid Material You pastel surface across full 108dp adaptive canvas (never black or transparent) -->
+    <!-- Pre-API 31 neutral Material surface fallback (API 31+ uses drawable-v31 Monet) -->
     <path
-        android:fillColor="#CFECE7"
+        android:fillColor="#ECEEF0"
         android:pathData="M0,0H108V108H0Z" />
 </vector>

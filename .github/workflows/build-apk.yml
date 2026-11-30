@@ -34,19 +34,32 @@ jobs:
       - name: Prepare Signing Keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_ENC_PASSWORD: ${{ secrets.KEYSTORE_ENC_PASSWORD }}
+          KEYSTORE_PATH_SECRET: ${{ secrets.KEYSTORE_PATH }}
         run: |
           if [ -f debug.keystore.base64 ]; then
-            echo "Using repository debug.keystore.base64"
+            echo "Restoring project signing keystore from debug.keystore.base64"
             tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+          elif [ -f .github/signing/ci-signing.bin ]; then
+            echo "Restoring project PKCS12 signing binary (.github/signing/ci-signing.bin)"
+            cp .github/signing/ci-signing.bin debug.keystore
           else
-            echo "debug.keystore.base64 not found in repo; restoring deterministic project debug keystore"
-            printf '%s' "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" | tr -d '\r\n' | base64 -d > debug.keystore
+            echo "::error::No consistent project keystore found."
+            exit 1
           fi
-          if [ -n "$KEYSTORE_BASE64" ]; then
+
+          if [ -f .github/signing/release-signing.bin.enc ] && [ -n "$KEYSTORE_ENC_PASSWORD" ]; then
+            echo "Decrypting AES-256 encrypted release keystore binary"
+            openssl enc -d -aes-256-cbc -pbkdf2 \
+              -in .github/signing/release-signing.bin.enc \
+              -out "${RUNNER_TEMP}/release.jks" \
+              -pass env:KEYSTORE_ENC_PASSWORD
+            echo "KEYSTORE_PATH=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
+          elif [ -n "$KEYSTORE_BASE64" ]; then
             printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "${RUNNER_TEMP}/release.jks"
             echo "KEYSTORE_PATH=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
-          elif [ -n "${{ secrets.KEYSTORE_PATH }}" ]; then
-            echo "KEYSTORE_PATH=${{ secrets.KEYSTORE_PATH }}" >> "$GITHUB_ENV"
+          elif [ -n "$KEYSTORE_PATH_SECRET" ]; then
+            echo "KEYSTORE_PATH=$KEYSTORE_PATH_SECRET" >> "$GITHUB_ENV"
           fi
 
       - name: Run Engine Unit Tests
