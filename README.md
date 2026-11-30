@@ -169,9 +169,10 @@ gradle :app:testDebugUnitTest
 ## Continuous Integration (GitHub Actions)
 
 This repository includes a GitHub Actions workflow (`.github/workflows/build-apk.yml`) that:
-1. Runs the unit test suite on pushes and pull requests.
-2. Compiles both **Debug** and **Release APKs**.
-3. Uploads the generated APKs as workflow artifacts and attaches them to GitHub Releases on version tags (`v*.*.*`).
+1. Reuses the project's consistent keystore (`debug.keystore.base64`) by default so updates install cleanly without uninstalling, or signs with a private release keystore when `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` are set in GitHub Secrets.
+2. Runs the unit test suite on pushes and pull requests.
+3. Compiles the **Release APK**.
+4. Uploads the generated APK as a workflow artifact and attaches it to GitHub Releases on version tags (`v*.*.*`).
 
 ---
 
