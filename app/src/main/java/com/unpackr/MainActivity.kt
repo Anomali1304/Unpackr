@@ -23,11 +23,13 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -124,22 +126,26 @@ fun UnpackrApp(viewModel: UnpackrViewModel) {
     if (showCancelInspectDialog) {
         AlertDialog(
             onDismissRequest = { showCancelInspectDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             title = { Text(stringResource(R.string.inspect_cancel_title), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(R.string.inspect_cancel_msg)) },
+            text = { Text(stringResource(R.string.inspect_cancel_msg), color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
                 Button(
                     onClick = {
                         showCancelInspectDialog = false
                         viewModel.cancelInspection()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
-                    Text(stringResource(R.string.inspect_cancel_stop), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.inspect_cancel_stop), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCancelInspectDialog = false }) {
+                FilledTonalButton(onClick = { showCancelInspectDialog = false }) {
                     Text(stringResource(R.string.inspect_cancel_continue))
                 }
             }
@@ -149,21 +155,32 @@ fun UnpackrApp(viewModel: UnpackrViewModel) {
     if (showExitDialog) {
         AlertDialog(
             onDismissRequest = { showExitDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
             title = { Text(stringResource(R.string.exit_confirm_title), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(R.string.exit_confirm_msg)) },
+            text = { Text(stringResource(R.string.exit_confirm_msg), color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
                 Button(
                     onClick = {
                         showExitDialog = false
                         (context as? Activity)?.finish()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
-                    Text(stringResource(R.string.exit_confirm_exit), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.exit_confirm_exit), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showExitDialog = false }) {
+                FilledTonalButton(onClick = { showExitDialog = false }) {
                     Text(stringResource(R.string.exit_confirm_stay))
                 }
             }
@@ -203,6 +220,7 @@ fun UnpackrApp(viewModel: UnpackrViewModel) {
     Surface(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = screenState,
+            contentKey = { it::class },
             transitionSpec = {
                 if (targetState is ScreenState.Home) {
                     (slideInHorizontally(animationSpec = ExpressiveMotion.SpatialOffset) { -it / 5 } +

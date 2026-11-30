@@ -635,11 +635,12 @@ class UnpackrViewModel(application: Application) : AndroidViewModel(application)
                         is ExtractionEvent.PartitionStarted -> {
                             ExtractionStateHolder.currentEvent.value = event
                             lastPartitionName = event.partition
+                            val prev = _screenState.value as? ScreenState.Extracting
                             _screenState.value = ScreenState.Extracting(
                                 currentPartition = event.partition,
-                                progress = 0f,
-                                speed = 0L,
-                                etaSeconds = 0L
+                                progress = prev?.progress ?: 0f,
+                                speed = prev?.speed ?: 0L,
+                                etaSeconds = prev?.etaSeconds ?: 0L
                             )
                         }
                         is ExtractionEvent.BytesWritten -> {

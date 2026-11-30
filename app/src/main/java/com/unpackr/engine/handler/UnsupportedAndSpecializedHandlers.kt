@@ -117,25 +117,3 @@ class UnsupportedEncryptedHandler(
         )
     }
 }
-
-/**
- * Tier 3: Qualcomm EDL package parser stub (rawprogram*.xml + patch*.xml).
- */
-class QualcommEdlHandler : FirmwareHandler {
-    override fun probe(src: FirmwareSource): FormatMatch? = null
-    override suspend fun inspect(src: FirmwareSource): FirmwareInfo {
-        return FirmwareInfo("qualcomm_edl", "Qualcomm EDL Package", partitions = emptyList())
-    }
-    override fun extract(src: FirmwareSource, selection: List<String>, outputDir: File, options: ExtractionOptions): Flow<ExtractionEvent> = flow {}
-}
-
-/**
- * Tier 3: MediaTek Scatter file parser stub (MT67xx_Android_scatter.txt).
- */
-class MediatekScatterHandler : FirmwareHandler {
-    override fun probe(src: FirmwareSource): FormatMatch? = null
-    override suspend fun inspect(src: FirmwareSource): FirmwareInfo {
-        return FirmwareInfo("mtk_scatter", "MediaTek Scatter Package", partitions = emptyList())
-    }
-    override fun extract(src: FirmwareSource, selection: List<String>, outputDir: File, options: ExtractionOptions): Flow<ExtractionEvent> = flow {}
-}

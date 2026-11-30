@@ -1,12 +1,9 @@
 # ProGuard rules for Unpackr release optimization
 
-# Moshi JSON Serialization
--keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
--keepclassmembers class * {
-    @com.squareup.moshi.Json *;
-}
--keep class com.unpackr.engine.** { 
-    *; 
+# Engine & Models
+-keepattributes Signature, InnerClasses, EnclosingMethod
+-keep class com.unpackr.engine.** {
+    *;
 }
 
 # OkHttp & Okio

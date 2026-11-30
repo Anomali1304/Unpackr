@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -156,7 +157,7 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Unarchive,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_unpackr_archive),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(22.dp)
@@ -348,7 +349,7 @@ fun HomeScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.UploadFile,
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_unpackr_archive),
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onPrimary,
                                             modifier = Modifier.size(36.dp)
@@ -438,15 +439,6 @@ fun HomeScreen(
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-
-                                    Text(
-                                        text = stringResource(R.string.home_pick_local_caption),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                        textAlign = TextAlign.Center
-                                    )
                                 }
                             }
                         }
@@ -469,8 +461,11 @@ fun HomeScreen(
                                 ) {
                                     FormatChip(stringResource(R.string.home_format_payload), Icons.Default.Speed)
                                     FormatChip(stringResource(R.string.home_format_sparse), Icons.Default.Storage)
-                                    FormatChip(stringResource(R.string.home_format_super), Icons.Default.Archive)
-                                    FormatChip(stringResource(R.string.home_format_fastboot), Icons.Default.UploadFile)
+                                    FormatChip(
+                                        stringResource(R.string.home_format_super),
+                                        ImageVector.vectorResource(R.drawable.ic_unpackr_archive)
+                                    )
+                                    FormatChip(stringResource(R.string.home_format_fastboot), Icons.Default.FolderZip)
                                     FormatChip(stringResource(R.string.home_format_newdat), Icons.Default.Description)
                                     FormatChip(stringResource(R.string.home_format_samsung), Icons.Default.CheckCircle)
                                 }
@@ -577,7 +572,7 @@ fun RecentFileCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Unarchive,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_unpackr_archive),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(24.dp)

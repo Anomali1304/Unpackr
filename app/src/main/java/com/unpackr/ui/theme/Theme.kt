@@ -73,10 +73,3 @@ fun UnpackrTheme(
         content = content
     )
 }
-
-@Composable
-fun MyApplicationTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) = UnpackrTheme(darkTheme = darkTheme, dynamicColor = dynamicColor, content = content)
