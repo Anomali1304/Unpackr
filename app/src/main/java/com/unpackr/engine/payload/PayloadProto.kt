@@ -22,15 +22,21 @@ data class PartitionUpdate(
     val operations: List<InstallOperation> = emptyList()
 ) {
     val isIncremental: Boolean
-        get() = oldPartitionInfo != null || operations.any {
-            it.type in listOf(
-                InstallOpType.SOURCE_COPY,
-                InstallOpType.BSDIFF,
-                InstallOpType.SOURCE_BSDIFF,
-                InstallOpType.PUFFDIFF,
-                InstallOpType.ZUCCHINI,
-                InstallOpType.LZ4DIFF
-            )
+        get() = if (operations.isNotEmpty()) {
+            operations.any {
+                it.type in listOf(
+                    InstallOpType.MOVE,
+                    InstallOpType.BSDIFF,
+                    InstallOpType.SOURCE_COPY,
+                    InstallOpType.SOURCE_BSDIFF,
+                    InstallOpType.DIFF,
+                    InstallOpType.PUFFDIFF,
+                    InstallOpType.ZUCCHINI,
+                    InstallOpType.LZ4DIFF
+                )
+            }
+        } else {
+            oldPartitionInfo != null && (oldPartitionInfo.size > 0L || oldPartitionInfo.hash != null)
         }
 }
 
@@ -225,25 +231,44 @@ object DeltaManifestParser {
             while (stream.hasMore()) {
                 val tag = stream.readTag()
                 if (tag == 0) break
-                when (tag ushr 3) {
+                val fieldNumber = tag ushr 3
+                val wireType = tag and 7
+                when (fieldNumber) {
                     1 -> name = stream.readString()
-                    4 -> try { oldInfo = parsePartitionInfo(stream.readBytes()) } catch (_: Exception) {}
-                    5 -> try { newInfo = parsePartitionInfo(stream.readBytes()) } catch (_: Exception) {}
-                    6 -> {
-                        if (parseOperations) {
-                            try {
-                                val sub = stream.readBytes()
+                    // Field 4 in AOSP update_metadata.proto is optional string filesystem_type (e.g. "erofs", "ext4")
+                    4 -> stream.skipField(tag)
+                    // Field 5 in AOSP is new_partition_signature; only treat as legacy new_partition_info if size > 0
+                    5 -> {
+                        if (wireType == 2) {
+                            val sub = stream.readBytes()
+                            if (newInfo == null) {
                                 try {
-                                    operations.add(parseInstallOperation(sub))
-                                } catch (_: Exception) {
-                                    oldInfo = parsePartitionInfo(sub)
+                                    val candidate = parsePartitionInfo(sub)
+                                    if (candidate.size > 0L) {
+                                        newInfo = candidate
+                                    }
+                                } catch (_: Exception) {}
+                            }
+                        } else {
+                            stream.skipField(tag)
+                        }
+                    }
+                    // Field 6 in AOSP update_metadata.proto is old_partition_info
+                    6 -> {
+                        if (wireType == 2) {
+                            try {
+                                val candidate = parsePartitionInfo(stream.readBytes())
+                                if (candidate.size > 0L || candidate.hash != null) {
+                                    oldInfo = candidate
                                 }
                             } catch (_: Exception) {}
                         } else {
-                            try { stream.skipField(tag) } catch (_: Exception) { break }
+                            stream.skipField(tag)
                         }
                     }
+                    // Field 7 in AOSP update_metadata.proto is new_partition_info
                     7 -> try { newInfo = parsePartitionInfo(stream.readBytes()) } catch (_: Exception) {}
+                    // Field 8 in AOSP update_metadata.proto is repeated InstallOperation operations
                     8 -> {
                         if (parseOperations) {
                             try { operations.add(parseInstallOperation(stream.readBytes())) } catch (_: Exception) {}

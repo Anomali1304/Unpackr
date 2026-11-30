@@ -113,6 +113,27 @@ class UnpackrEngineTest {
     }
 
     @Test
+    fun testAospPartitionWithErofsFilesystemTypeIsNotIncremental() {
+        // Real AOSP PartitionUpdate with field 1 ("vendor"), field 4 ("erofs"), field 7 (new_partition_info size=4096)
+        val partBytes = byteArrayOf(
+            0x0A.toByte(), 0x06.toByte(), 'v'.code.toByte(), 'e'.code.toByte(), 'n'.code.toByte(), 'd'.code.toByte(), 'o'.code.toByte(), 'r'.code.toByte(),
+            0x22.toByte(), 0x05.toByte(), 'e'.code.toByte(), 'r'.code.toByte(), 'o'.code.toByte(), 'f'.code.toByte(), 's'.code.toByte(),
+            0x3A.toByte(), 0x03.toByte(), 0x08.toByte(), 0x80.toByte(), 0x20.toByte()
+        )
+        val manifestBytes = byteArrayOf(
+            0x18.toByte(), 0x80.toByte(), 0x20.toByte(),
+            0x6A.toByte(), partBytes.size.toByte() // field 13: partitions
+        ) + partBytes
+
+        val manifest = DeltaManifestParser.parse(manifestBytes, parseOperations = false)
+        assertEquals(1, manifest.partitions.size)
+        val vendor = manifest.partitions.first()
+        assertEquals("vendor", vendor.partitionName)
+        assertEquals(4096L, vendor.newPartitionInfo?.size)
+        assertEquals(false, vendor.isIncremental)
+    }
+
+    @Test
     fun testTransferListParser() {
         val transferListText = """
             4
