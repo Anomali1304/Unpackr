@@ -21,7 +21,7 @@ android {
     applicationId = "com.unpackr"
     minSdk = 29
     targetSdk = 36
-    versionCode = 2
+    versionCode = 3
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
