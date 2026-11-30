@@ -148,4 +148,54 @@ class RecentPersistenceAndDownloadsTest {
         val other = "https://example.com/firmware.zip"
         assertEquals(listOf(other), com.unpackr.engine.source.FastestServerResolver.buildCandidateUrls(other))
     }
+
+    @Test
+    fun googleDriveResolverExtractsIdsAndConfirmationForm() {
+        val gdrive = com.unpackr.engine.source.GoogleDriveResolver
+        assertTrue(gdrive.isGoogleDriveUrl("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_01234/view?usp=sharing"))
+        assertTrue(gdrive.isGoogleDriveUrl("https://drive.usercontent.google.com/download?id=1AbCdEf&export=download"))
+
+        assertEquals(
+            "1AbCdEfGhIjKlMnOpQrStUvWxYz_01234",
+            gdrive.extractFileId("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_01234/view?usp=sharing")
+        )
+        assertEquals(
+            "9XyZ_test-ID",
+            gdrive.extractFileId("https://drive.google.com/open?id=9XyZ_test-ID")
+        )
+        assertEquals(
+            "9XyZ_test-ID",
+            gdrive.extractFileId("https://drive.usercontent.google.com/download?id=9XyZ_test-ID&export=download&confirm=t")
+        )
+
+        val folderResult = runCatching {
+            gdrive.extractFileId("https://drive.google.com/drive/folders/1AbCdEfGhIjKl")
+        }
+        assertTrue(folderResult.isFailure)
+
+        val sampleHtml = """
+            <html><body>
+            <form id="download-form" action="https://drive.usercontent.google.com/download" method="get">
+              <input type="hidden" name="id" value="1AbCdEf">
+              <input type="hidden" name="export" value="download">
+              <input type="hidden" name="confirm" value="t">
+              <input type="hidden" value="abc-uuid-123" name="uuid">
+            </form>
+            </body></html>
+        """.trimIndent()
+        val confirmedUrl = gdrive.extractConfirmationFormUrl(sampleHtml, "https://drive.usercontent.google.com/download")
+        assertEquals(
+            "https://drive.usercontent.google.com/download?id=1AbCdEf&export=download&confirm=t&uuid=abc-uuid-123",
+            confirmedUrl
+        )
+
+        assertEquals(
+            "ota v2.zip",
+            gdrive.parseContentDispositionFileName("attachment;filename=\"ota.zip\";filename*=UTF-8''ota%20v2.zip")
+        )
+        assertEquals(
+            "miui_test.zip",
+            gdrive.parseContentDispositionFileName("attachment; filename=\"miui_test.zip\"")
+        )
+    }
 }

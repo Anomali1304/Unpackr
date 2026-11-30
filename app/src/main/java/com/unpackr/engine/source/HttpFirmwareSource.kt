@@ -40,17 +40,20 @@ class HttpFirmwareSource(
     private val PREFETCH_SIZE = 1024 * 1024 // 1 MB prefetch buffer for smooth streaming
 
     init {
+        val isGoogleDrive = GoogleDriveResolver.isGoogleDriveUrl(url)
         val candidates = FastestServerResolver.buildCandidateUrls(url)
-        val selectedUrl = if (candidates.size > 1) {
+        val probedResult = if (isGoogleDrive) {
+            FastestServerResolver.probeFastestBlocking(url, client)
+        } else if (candidates.size > 1) {
             try {
-                FastestServerResolver.probeFastestBlocking(url, client).resolvedUrl
+                FastestServerResolver.probeFastestBlocking(url, client)
             } catch (_: Exception) {
-                url
+                null
             }
         } else {
-            url
+            null
         }
-        activeUrl = selectedUrl
+        activeUrl = probedResult?.resolvedUrl ?: url
 
         // Fetch head chunk (512KB) to inspect size and headers
         val headProbeReq = Request.Builder()
@@ -62,12 +65,17 @@ class HttpFirmwareSource(
 
         var remoteSize = -1L
         var isRangeSupported = false
-        var detectedFileName = "remote_firmware.bin"
+        var detectedFileName = probedResult?.fileName ?: "remote_firmware.bin"
         var headBytes: ByteArray? = null
 
         client.newCall(headProbeReq).execute().use { response ->
             if (!response.isSuccessful && response.code != 206) {
                 throw IOException("Remote server returned HTTP ${response.code} (URL might be expired or restricted)")
+            }
+
+            val contentType = response.header("Content-Type")?.lowercase().orEmpty()
+            if (contentType.contains("text/html")) {
+                throw IOException("Remote URL returned an HTML webpage instead of a binary firmware archive.")
             }
 
             val contentRange = response.header("Content-Range")
@@ -85,14 +93,14 @@ class HttpFirmwareSource(
             }
 
             isRangeSupported = response.code == 206
-            detectedFileName = if (contentDisposition?.contains("filename=") == true) {
-                contentDisposition.substringAfter("filename=").trim('"', ' ', ';')
-            } else {
-                url.substringBefore('?').substringAfterLast('/').ifBlank { "remote_firmware.bin" }
-            }
+            detectedFileName = GoogleDriveResolver.parseContentDispositionFileName(contentDisposition)
+                ?: probedResult?.fileName
+                ?: url.substringBefore('?').substringAfterLast('/').ifBlank { "remote_firmware.bin" }
 
             if (isRangeSupported) {
                 headBytes = response.body?.bytes()
+            } else {
+                throw IOException("Remote server does not support HTTP Range requests for partial inspection. Use the Downloads tab to download the full archive first.")
             }
         }
 

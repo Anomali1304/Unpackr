@@ -18,7 +18,7 @@
     <string name="downloader_title">ROM Downloader</string>
     <string name="downloader_folder_label">Internal Storage:</string>
     <string name="downloader_folder_path">/sdcard/Download/Unpackr</string>
-    <string name="downloader_input_placeholder">Paste direct ROM download URL (.zip / .tgz)...</string>
+    <string name="downloader_input_placeholder">Paste direct ROM or Google Drive URL (.zip / .tgz)...</string>
     <string name="downloader_start_button">Download to Folder</string>
     <string name="downloader_list_title">Downloaded Files (%1$d)</string>
     <string name="downloader_empty_title">No files in Unpackr folder</string>
@@ -47,7 +47,7 @@
     <string name="home_pick_local_caption">Supports OTA ZIP, Fastboot ROM, payload.bin, super.img, and .tar.md5</string>
     <string name="home_url_button">Open from Link (URL)</string>
     <string name="home_url_dialog_title">Inspect OTA Link (URL)</string>
-    <string name="home_url_dialog_desc">Enter a direct download link to an OTA .zip package. Unpackr inspects partitions remotely using the fastest server without downloading the full file first. For Fastboot .tgz ROMs, use the Downloads tab.</string>
+    <string name="home_url_dialog_desc">Enter a direct download link or public Google Drive file link to an OTA .zip package. Unpackr inspects partitions remotely using the fastest server without downloading the full file first. For Fastboot .tgz ROMs, use the Downloads tab.</string>
     <string name="home_url_placeholder">https://example.com/ota_update.zip</string>
     <string name="home_url_submit">Inspect</string>
     <string name="home_url_cancel">Cancel</string>

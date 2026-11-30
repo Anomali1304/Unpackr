@@ -6,8 +6,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
+import okhttp3.Cookie
+import okhttp3.CookieJar
 import okhttp3.Dispatcher
 import okhttp3.Dns
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -70,6 +73,29 @@ object FastestServerResolver {
         }
     }
 
+    private val cookieStore = ConcurrentHashMap<String, List<Cookie>>()
+
+    private val inMemoryCookieJar = object : CookieJar {
+        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+            if (cookies.isEmpty()) return
+            val key = url.host.lowercase()
+            val merged = (cookieStore[key].orEmpty() + cookies)
+                .associateBy { "${it.name}@${it.path}" }
+                .values
+                .filter { it.expiresAt > System.currentTimeMillis() }
+            cookieStore[key] = merged
+        }
+
+        override fun loadForRequest(url: HttpUrl): List<Cookie> {
+            val now = System.currentTimeMillis()
+            val host = url.host.lowercase()
+            return cookieStore.entries
+                .filter { (cookieHost, _) -> host == cookieHost || host.endsWith(".$cookieHost") }
+                .flatMap { it.value }
+                .filter { it.expiresAt > now && it.matches(url) }
+        }
+    }
+
     val sharedClient: OkHttpClient by lazy {
         val dispatcher = Dispatcher().apply {
             maxRequests = 32
@@ -77,6 +103,7 @@ object FastestServerResolver {
         }
         OkHttpClient.Builder()
             .dns(fastestDns)
+            .cookieJar(inMemoryCookieJar)
             .dispatcher(dispatcher)
             .connectionPool(ConnectionPool(8, 2, TimeUnit.MINUTES))
             .connectTimeout(25, TimeUnit.SECONDS)
@@ -157,6 +184,12 @@ object FastestServerResolver {
             return@withContext it.result
         }
 
+        if (GoogleDriveResolver.isGoogleDriveUrl(originalUrl)) {
+            val gdriveResult = GoogleDriveResolver.resolveAndProbe(originalUrl, client)
+            urlCache[originalUrl] = CachedUrlEntry(gdriveResult, now)
+            return@withContext gdriveResult
+        }
+
         val candidates = buildCandidateUrls(originalUrl)
         if (candidates.size == 1) {
             val single = probeSingleUrl(originalUrl, originalUrl, client)
@@ -199,6 +232,12 @@ object FastestServerResolver {
         val now = System.currentTimeMillis()
         urlCache[originalUrl]?.takeIf { now - it.timestampMs < CACHE_TTL_MS }?.let {
             return it.result
+        }
+
+        if (GoogleDriveResolver.isGoogleDriveUrl(originalUrl)) {
+            val gdriveResult = GoogleDriveResolver.resolveAndProbe(originalUrl, client)
+            urlCache[originalUrl] = CachedUrlEntry(gdriveResult, now)
+            return gdriveResult
         }
 
         val candidates = buildCandidateUrls(originalUrl)
@@ -270,11 +309,8 @@ object FastestServerResolver {
                 if (totalSize <= 0L) return null
 
                 val supportsRange = response.code == 206
-                val fileName = if (contentDisposition?.contains("filename=") == true) {
-                    contentDisposition.substringAfter("filename=").trim('"', ' ', ';')
-                } else {
-                    originalUrl.substringBefore('?').substringAfterLast('/').ifBlank { "remote_firmware.bin" }
-                }
+                val fileName = GoogleDriveResolver.parseContentDispositionFileName(contentDisposition)
+                    ?: originalUrl.substringBefore('?').substringAfterLast('/').ifBlank { "remote_firmware.bin" }
 
                 RemoteProbeResult(
                     originalUrl = originalUrl,
